@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Shader Academy: Octave Terrain Explorer</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, sans-serif;
+      background: #101725;
+      color: #e7edf7;
+    }
+    body { max-width: 1180px; margin: auto; padding: 24px; }
+    h1 { margin-bottom: 8px; }
+    p { line-height: 1.55; }
+    a { color: #91c9ff; }
+    .panels { display: grid; grid-template-columns: 7fr 5fr; gap: 18px; }
+    section {
+      min-width: 0;
+      padding: 18px;
+      background: #182337;
+      border: 1px solid #35445c;
+      border-radius: 12px;
+    }
+    h2 { margin-top: 0; font-size: 1.1rem; }
+    canvas {
+      display: block;
+      width: 100%;
+      background: #101725;
+      border-radius: 8px;
+    }
+    #terrain { cursor: crosshair; touch-action: none; }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin: 18px 0;
+    }
+    label { display: block; }
+    input[type="range"], select {
+      width: 100%;
+      margin-top: 8px;
+    }
+    select, button {
+      font: inherit;
+      padding: 8px;
+      color: inherit;
+      background: #263650;
+      border: 1px solid #7e94b4;
+      border-radius: 6px;
+    }
+    button { cursor: pointer; }
+    input, select, button { accent-color: #ffda62; }
+    :focus-visible { outline: 3px solid #ffda62; outline-offset: 3px; }
+    output { font-variant-numeric: tabular-nums; }
+    .readout {
+      padding: 12px;
+      border-left: 3px solid #ffda62;
+      background: #101725;
+    }
+    .note { color: #bbcade; font-size: 0.9rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+    .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; }
+    .base { color: #86d7ff; }
+    .fine { color: #ffb86b; }
+    .combined { color: #b99cff; }
+    @media (max-width: 760px) {
+      body { padding: 14px; }
+      .panels, .controls { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <h1>Octave Terrain Explorer</h1>
+  <p>Adjust the noise octaves used by <code>height_map_6</code>. Move across
+    the terrain to inspect the base octave, fine octave, and combined height
+    at the same UV coordinate.</p>
+
+  <div class="panels">
+    <section>
+      <h2>Procedural terrain height map</h2>
+      <canvas id="terrain" width="680" height="480"
+        role="img" aria-label="Color-coded terrain sampled from two noise octaves">
+        Use the controls and readout below to explore the terrain.
+      </canvas>
+      <p class="legend">
+        <span class="base">Blue: base octave</span>
+        <span class="fine">Orange: fine octave</span>
+        <span class="combined">Purple: combined height</span>
+      </p>
+    </section>
+    <section>
+      <h2>Height across U at the selected V</h2>
+      <canvas id="graph" width="520" height="480"
+        role="img" aria-label="Line graph of the base, fine, and combined height across U">
+        The graph shows terrain height across U for the selected V.
+      </canvas>
+      <p class="note">The vertical marker follows the selected U coordinate.
+        The selected V is controlled by pointer position or by the V slider.</p>
+    </section>
+  </div>
+
+  <div class="controls">
+    <label>View
+      <select id="view">
+        <option value="combined" selected>Combined terrain</option>
+        <option value="base">Base octave only</option>
+        <option value="fine">Fine octave only</option>
+        <option value="height">Z displacement</option>
+      </select>
+    </label>
+    <label>Base frequency: <output id="frequencyValue" for="frequency"></output>
+      <input id="frequency" type="range" min="1" max="10" step="0.25" value="4">
+    </label>
+    <label>Persistence: <output id="persistenceValue" for="persistence"></output>
+      <input id="persistence" type="range" min="0" max="1" step="0.01" value="0.5">
+    </label>
+    <label>Lacunarity: <output id="lacunarityValue" for="lacunarity"></output>
+      <input id="lacunarity" type="range" min="1" max="4" step="0.05" value="2">
+    </label>
+    <label>Terrain height: <output id="terrainHeightValue" for="terrainHeight"></output>
+      <input id="terrainHeight" type="range" min="0" max="5" step="0.1" value="2.5">
+    </label>
+    <label>Selected V: <output id="vValue" for="v"></output>
+      <input id="v" type="range" min="0" max="1" step="0.001" value="0.5">
+    </label>
+    <button id="reset" type="button">Reset octave controls</button>
+  </div>
+
+  <p class="readout"><output id="readout" aria-live="polite"></output></p>
+  <p class="note">This dependency-free Canvas illustration implements the
+    same hash, smooth interpolation, frequency, persistence, lacunarity, and
+    Z-displacement formulas as the lesson. It does not compile GLSL or render
+    an actual 3D mesh. The terrain is a 2D visualization of the vertex height
+    field; local -Z is drawn as larger displacement for positive combined
+    noise.</p>
+  <p><a href="./CODE_EXPLANATION.md">Read the height map 6 code explanation</a></p>
+
+  <script>
+    "use strict";
+    const terrain = document.getElementById("terrain");
+    const graph = document.getElementById("graph");
+    const ctx = terrain.getContext("2d");
+    const graphCtx = graph.getContext("2d");
+    const readout = document.getElementById("readout");
+    if (!ctx || !graphCtx) {
+      readout.textContent = "Canvas 2D is unavailable. Please open this demo in a supported browser.";
+      throw new Error("The octave terrain explorer requires Canvas 2D.");
+    }
+
+    const controls = Object.fromEntries(
+      ["view", "frequency", "persistence", "lacunarity", "terrainHeight", "v", "reset"].map(
+        (id) => [id, document.getElementById(id)]
+      )
+    );
+    const outputs = {
+      frequency: document.getElementById("frequencyValue"),
+      persistence: document.getElementById("persistenceValue"),
+      lacunarity: document.getElementById("lacunarityValue"),
+      terrainHeight: document.getElementById("terrainHeightValue"),
+      v: document.getElementById("vValue")
+    };
+    const selected = { u: 0.5, v: 0.5 };
+
+    const value = (name) => Number(controls[name].value);
+    const clamp = (x, low, high) => Math.max(low, Math.min(high, x));
+    const fract = (x) => x - Math.floor(x);
+    const mix = (a, b, t) => a * (1 - t) + b * t;
+
+    function hash(p) {
+      let px = fract(p[0] * 123.34);
+      let py = fract(p[1] * 456.21);
+      const dot = px * (px + 45.32) + py * (py + 45.32);
+      px += dot;
+      py += dot;
+      return fract(px * py);
+    }
+
+    function noise(p) {
+      const i = [Math.floor(p[0]), Math.floor(p[1])];
+      const f = [fract(p[0]), fract(p[1])];
+      const u = [
+        f[0] * f[0] * (3 - 2 * f[0]),
+        f[1] * f[1] * (3 - 2 * f[1])
+      ];
+      const a = hash(i);
+      const b = hash([i[0] + 1, i[1]]);
+      const c = hash([i[0], i[1] + 1]);
+      const d = hash([i[0] + 1, i[1] + 1]);
+      return mix(mix(a, b, u[0]), mix(c, d, u[0]), u[1]);
+    }
+
+    function octaveValues(u, v) {
+      const baseFrequency = value("frequency");
+      const persistence = value("persistence");
+      const lacunarity = value("lacunarity");
+      const base = noise([u * baseFrequency, v * baseFrequency]);
+      const fine = noise([
+        u * baseFrequency * lacunarity,
+        v * baseFrequency * lacunarity
+      ]);
+      const combined = base + persistence * fine;
+      const displacement = combined * value("terrainHeight");
+      return { base, fine, combined, displacement };
+    }
+
+    function heightColor(value, mode) {
+      let red;
+      let green;
+      let blue;
+      if (mode === "base") {
+        red = 30 + value * 70;
+        green = 80 + value * 145;
+        blue = 170 + value * 85;
+      } else if (mode === "fine") {
+        red = 120 + value * 135;
+        green = 75 + value * 125;
+        blue = 45 + value * 50;
+      } else if (mode === "height") {
+        const normalized = clamp(value / 7.5, 0, 1);
+        red = 58 + normalized * 185;
+        green = 48 + normalized * 70;
+        blue = 92 + (1 - normalized) * 115;
+      } else {
+        red = 38 + value * 150;
+        green = 63 + value * 85;
+        blue = 135 + value * 115;
+      }
+      return [Math.round(red), Math.round(green), Math.round(blue)];
+    }
+
+    function drawTerrain() {
+      const width = terrain.width;
+      const height = terrain.height;
+      const image = ctx.createImageData(width, height);
+      const mode = controls.view.value;
+      for (let y = 0; y < height; y++) {
+        const v = y / (height - 1);
+        for (let x = 0; x < width; x++) {
+          const u = x / (width - 1);
+          const values = octaveValues(u, v);
+          let shown = values.combined;
+          if (mode === "base") shown = values.base;
+          else if (mode === "fine") shown = values.fine;
+          else if (mode === "height") shown = values.displacement;
+          const color = heightColor(shown, mode);
+          const index = (y * width + x) * 4;
+          image.data[index] = color[0];
+          image.data[index + 1] = color[1];
+          image.data[index + 2] = color[2];
+          image.data[index + 3] = 255;
+        }
+      }
+      ctx.putImageData(image, 0, 0);
+
+      ctx.strokeStyle = "rgba(255,255,255,0.22)";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(selected.u * width, 0);
+      ctx.lineTo(selected.u * width, height);
+      ctx.moveTo(0, selected.v * height);
+      ctx.lineTo(width, selected.v * height);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.beginPath();
+      ctx.arc(selected.u * width, selected.v * height, 7, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffda62";
+      ctx.fill();
+      ctx.strokeStyle = "#101725";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    function graphPoint(u, value, bottom, top) {
+      const x = 54 + u * (graph.width - 82);
+      const y = bottom - clamp(value, 0, 1.5) / 1.5 * (bottom - top);
+      return [x, y];
+    }
+
+    function drawGraph() {
+      const width = graph.width;
+      const height = graph.height;
+      graphCtx.clearRect(0, 0, width, height);
+      graphCtx.fillStyle = "#101725";
+      graphCtx.fillRect(0, 0, width, height);
+
+      const left = 54;
+      const right = width - 28;
+      const top = 28;
+      const bottom = height - 42;
+
+      graphCtx.strokeStyle = "#5c6b82";
+      graphCtx.lineWidth = 1;
+      graphCtx.font = "12px system-ui";
+      graphCtx.fillStyle = "#bbcade";
+      graphCtx.textAlign = "right";
+      for (let level = 0; level <= 6; level++) {
+        const heightValue = level / 4;
+        const y = bottom - heightValue / 1.5 * (bottom - top);
+        graphCtx.beginPath();
+        graphCtx.moveTo(left, y);
+        graphCtx.lineTo(right, y);
+        graphCtx.stroke();
+        graphCtx.fillText(heightValue.toFixed(2), left - 8, y + 4);
+      }
+
+      graphCtx.textAlign = "center";
+      for (let index = 0; index <= 4; index++) {
+        const u = index / 4;
+        const x = left + u * (right - left);
+        graphCtx.beginPath();
+        graphCtx.moveTo(x, top);
+        graphCtx.lineTo(x, bottom);
+        graphCtx.stroke();
+        graphCtx.fillText(u.toFixed(2), x, height - 16);
+      }
+      graphCtx.fillStyle = "#e7edf7";
+      graphCtx.fillText("U", (left + right) / 2, height - 2);
+
+      function drawLine(valuesForPoint, color, widthPixels) {
+        graphCtx.strokeStyle = color;
+        graphCtx.lineWidth = widthPixels;
+        graphCtx.beginPath();
+        for (let index = 0; index <= 200; index++) {
+          const u = index / 200;
+          const values = octaveValues(u, selected.v);
+          const point = graphPoint(u, valuesForPoint(values), bottom, top);
+          if (index === 0) graphCtx.moveTo(point[0], point[1]);
+          else graphCtx.lineTo(point[0], point[1]);
+        }
+        graphCtx.stroke();
+      }
+
+      drawLine((values) => values.base, "#86d7ff", 2);
+      drawLine(
+        (values) => value("persistence") * values.fine,
+        "#ffb86b",
+        2
+      );
+      drawLine((values) => values.combined, "#b99cff", 3);
+
+      const markerX = left + selected.u * (right - left);
+      graphCtx.strokeStyle = "#ffda62";
+      graphCtx.lineWidth = 2;
+      graphCtx.setLineDash([5, 5]);
+      graphCtx.beginPath();
+      graphCtx.moveTo(markerX, top);
+      graphCtx.lineTo(markerX, bottom);
+      graphCtx.stroke();
+      graphCtx.setLineDash([]);
+
+      const values = octaveValues(selected.u, selected.v);
+      for (const [color, pointValue] of [
+        ["#86d7ff", values.base],
+        ["#ffb86b", value("persistence") * values.fine],
+        ["#b99cff", values.combined]
+      ]) {
+        const point = graphPoint(selected.u, pointValue, bottom, top);
+        graphCtx.beginPath();
+        graphCtx.arc(point[0], point[1], 5, 0, Math.PI * 2);
+        graphCtx.fillStyle = color;
+        graphCtx.fill();
+      }
+
+      graphCtx.fillStyle = "#e7edf7";
+      graphCtx.textAlign = "left";
+      graphCtx.fillText("Base", left + 8, top + 16);
+      graphCtx.fillStyle = "#86d7ff";
+      graphCtx.fillRect(left + 49, top + 8, 14, 3);
+      graphCtx.fillStyle = "#e7edf7";
+      graphCtx.fillText("Fine x persistence", left + 75, top + 16);
+      graphCtx.fillStyle = "#ffb86b";
+      graphCtx.fillRect(left + 207, top + 8, 14, 3);
+      graphCtx.fillStyle = "#e7edf7";
+      graphCtx.fillText("Combined", left + 233, top + 16);
+      graphCtx.fillStyle = "#b99cff";
+      graphCtx.fillRect(left + 301, top + 8, 14, 3);
+    }
+
+    function updateReadout() {
+      const values = octaveValues(selected.u, selected.v);
+      outputs.frequency.textContent = value("frequency").toFixed(2);
+      outputs.persistence.textContent = value("persistence").toFixed(2);
+      outputs.lacunarity.textContent = value("lacunarity").toFixed(2);
+      outputs.terrainHeight.textContent = value("terrainHeight").toFixed(2);
+      outputs.v.textContent = selected.v.toFixed(3);
+      readout.textContent =
+        `UV (${selected.u.toFixed(3)}, ${selected.v.toFixed(3)}) — ` +
+        `base = ${values.base.toFixed(3)}, ` +
+        `fine = ${values.fine.toFixed(3)}, ` +
+        `fine × persistence = ${(value("persistence") * values.fine).toFixed(3)}, ` +
+        `combined = ${values.combined.toFixed(3)}, ` +
+        `local Z displacement = -${values.displacement.toFixed(3)}`;
+    }
+
+    function draw() {
+      drawTerrain();
+      drawGraph();
+      updateReadout();
+    }
+
+    function updatePointer(event) {
+      const rect = terrain.getBoundingClientRect();
+      selected.u = clamp((event.clientX - rect.left) / rect.width, 0, 1);
+      selected.v = clamp((event.clientY - rect.top) / rect.height, 0, 1);
+      controls.v.value = selected.v.toFixed(3);
+      draw();
+    }
+
+    terrain.addEventListener("pointermove", (event) => {
+      if (event.pointerType === "mouse" && event.buttons === 0) updatePointer(event);
+      else if (event.buttons !== 0) updatePointer(event);
+    });
+    terrain.addEventListener("pointerdown", updatePointer);
+
+    for (const id of ["view", "frequency", "persistence", "lacunarity", "terrainHeight"]) {
+      controls[id].addEventListener("input", draw);
+    }
+    controls.v.addEventListener("input", () => {
+      selected.v = value("v");
+      draw();
+    });
+
+    controls.reset.addEventListener("click", () => {
+      controls.view.value = "combined";
+      controls.frequency.value = "4";
+      controls.persistence.value = "0.5";
+      controls.lacunarity.value = "2";
+      controls.terrainHeight.value = "2.5";
+      controls.v.value = "0.5";
+      selected.u = 0.5;
+      selected.v = 0.5;
+      draw();
+    });
+
+    draw();
+  </script>
+</body>
+</html>

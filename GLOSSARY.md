@@ -139,6 +139,23 @@ The increase in reflectance at grazing angles, where a surface is viewed nearly 
 
 **Schlick formula:** `F(θ) = F₀ + (1 - F₀)(1 - cos θ)⁵`, with `cos θ = max(N·V, 0)`. In PBR, `F₀` and `F` may be RGB vectors.
 
+### Fractal sum
+A combined field or shape made by adding multiple noise samples at different
+frequencies and weights. It lets broad, large-scale variation remain visible
+while finer detail is added as one or more octaves. The procedural-mountain
+lesson adds a base octave and a fine octave ([`height_map_6/vert.glsl`](./procedural_mountains/height_map_6/vert.glsl)).
+
+**Project formula:** `n = noise(uv * f₀) + persistence * noise(uv * f₀ * lacunarity)`, where `f₀` is the base frequency.
+
+### Frequency
+How quickly a pattern repeats across a coordinate domain. In a noise call,
+high frequency creates more, smaller variations across the same UV interval.
+The two octaves in `height_map_6` use frequencies `4.0` and `8.0`
+([`height_map_6/vert.glsl`](./procedural_mountains/height_map_6/vert.glsl)).
+
+**UV mapping:** `noise(uv * frequency)`; doubling the frequency doubles the
+number of coarse noise-grid intervals over a fixed UV range.
+
 ## G
 
 ### Gamma correction
@@ -218,6 +235,15 @@ tilt its normals.
 ### LDR (Low Dynamic Range)
 A limited display range, commonly `[0, 1]` per color channel. Tone mapping converts HDR lighting results into this range for display.
 
+### Lacunarity
+The multiplier that increases the frequency of each successive noise octave.
+In `height_map_6`, lacunarity `2.0` changes the fine octave from frequency
+`4.0` to frequency `8.0`
+([`height_map_6/vert.glsl`](./procedural_mountains/height_map_6/vert.glsl)).
+
+**Formula:** `fᵢ = f₀ * lacunarityⁱ`, where `f₀` is the base frequency and
+`i` is the octave index.
+
 ### Linear interpolation (`mix`)
 A weighted blend between two values. In GLSL, `mix(a, b, t)` blends from `a` to `b` as `t` moves from 0 to 1. The shaders use it for colors and for refining a parallax ray's surface intersection ([`light_6/frag.glsl`](./materials/light_6/frag.glsl), [`parallax_2/frag.glsl`](./materials/parallax_2/frag.glsl)).
 
@@ -253,6 +279,28 @@ A vector perpendicular to a surface, used to determine how the surface faces lig
 The inverse transpose of the linear part of an object's transform. It correctly transforms normals when the object has non-uniform scaling or shear. Some project vertex shaders use the simpler upper-left `mat3(world)` transform, which is suitable for rotation and uniform scale but not every transform.
 
 **Formula:** `n_world = normalize((M₃×₃⁻¹)ᵀ n_local)`, where `M₃×₃` is the linear (upper-left 3×3) part of the world transform and is invertible. A position-dependent deformation additionally needs its local Jacobian's inverse transpose.
+
+### Noise
+A deterministic pseudo-random field whose result varies smoothly with position.
+The `height_map_6` vertex shader hashes integer grid corners, smooths the
+fractional position, and blends four corner values to create value noise
+([`height_map_6/vert.glsl`](./procedural_mountains/height_map_6/vert.glsl)).
+For a fixed input and implementation, the result is repeatable.
+
+### Octave
+One sampled noise layer at a particular frequency and weight. A low-frequency
+octave supplies broad terrain variation; a higher-frequency octave supplies
+smaller detail. The term does not describe a separate image or texture.
+`height_map_6` combines two octaves:
+
+```text
+Base octave: noise(uv * 4.0), weight 1.0
+Fine octave: noise(uv * 8.0), weight 0.5
+Combined:    base + (0.5 * fine)
+```
+
+Frequency is usually multiplied by lacunarity for the next octave, while
+weight is usually multiplied by persistence.
 
 ## P
 
@@ -309,6 +357,15 @@ A deterministic function that maps a seed to a value that appears random. The
 position; identical seeds produce identical values in the same execution
 environment. Its distribution and exact results across GPUs are not
 guaranteed, and it is not suitable for cryptography.
+
+### Persistence
+The factor that determines how strongly each successive noise octave
+contributes. In `height_map_6`, persistence `0.5` gives the fine octave half
+the weight of the base octave
+([`height_map_6/vert.glsl`](./procedural_mountains/height_map_6/vert.glsl)).
+
+**Formula:** `wᵢ = persistenceⁱ`, where `w₀ = 1`. Lower persistence makes
+fine detail weaker; higher persistence makes it stronger.
 
 ## R
 

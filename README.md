@@ -9,6 +9,8 @@ Open the [interactive axes and UV explorer](./docs/coordinate-demo.html) locally
 in a browser; it needs no dependencies or server. The notebook also includes
 sandboxed interactive previews of this explorer and the
 [ripple effect demo](./interactive/interact_5/wave-demo.html).
+Open the [octave terrain explorer](./procedural_mountains/height_map_6/octave-demo.html)
+to compare base, fine, and combined procedural noise heights.
 
 ## Rendering concepts
 
