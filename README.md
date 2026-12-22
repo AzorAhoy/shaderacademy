@@ -21,6 +21,8 @@ geometry buffers, deferred lighting, and the five G-buffer examples.
 
 The [notebook](./notebook/) combines the project guides, glossary, reusable snippets,
 and GLSL/TypeScript source into a searchable TiddlyWiki site.
+Open **Glossary** to search term names and read matching definitions as you
+type, or choose **Browse definitions by letter** on the notebook's Welcome page.
 
 ### Local editing
 

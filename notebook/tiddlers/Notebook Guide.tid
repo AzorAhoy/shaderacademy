@@ -32,4 +32,6 @@ No repository token is embedded in the notebook. Editing the Pages copy does not
 
 !! Navigation
 
-Imported tiddler titles are their repository-relative paths. Relative links between imported Markdown documents are converted into notebook links. Section fragments open the containing tiddler rather than scrolling to a particular heading. Links to files that are not imported and external websites are left unchanged.
+Open [[Glossary]] to search terms by name and read matching definitions as you type. The [[full glossary|GLOSSARY.md]] still has ''Browse by letter'' and ''Back to glossary index'' buttons. The reusable code guide also has a topic index that scrolls to individual snippets.
+
+Imported tiddler titles are their repository-relative paths. Relative links between imported Markdown documents are converted into notebook links. Links between documents open the containing tiddler even if they include a section fragment. Links to files that are not imported and external websites are left unchanged.

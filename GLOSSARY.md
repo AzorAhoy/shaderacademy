@@ -111,6 +111,8 @@ The reflectance at normal incidence (viewing a surface head-on). The simple refl
 
 **Dielectric estimate:** `F₀ = ((η₁ - η₂)/(η₁ + η₂))²`, where `η₁` and `η₂` are the refractive indices on either side of the interface. The shader uses the common approximate value `0.04` for non-metals.
 
+<a id="glossary-face-winding" tabindex="-1"></a>
+
 ### Face winding
 The order in which a triangle's vertices are listed. It determines the triangle's front-facing orientation when face culling is enabled. `createQuad` can append reversed-winding indices to make the quad's triangles available from either side ([`scene.ts`](./procedural_mesh_basics/procedural_mesh_7/scene.ts)).
 
@@ -298,6 +300,8 @@ The `height_map_6` vertex shader hashes integer grid corners, smooths the
 fractional position, and blends four corner values to create value noise
 ([`height_map_6/vert.glsl`](./procedural_mountains/height_map_6/vert.glsl)).
 For a fixed input and implementation, the result is repeatable.
+
+## O
 
 ### Octave
 One sampled noise layer at a particular frequency and weight. A low-frequency
@@ -502,7 +506,7 @@ then rotation, then translation. Changing the order generally changes the result
 ### Triangle winding
 The clockwise or counterclockwise order of triangle vertices as seen from one side. It controls front-face determination and can be reversed to render the opposite side ([`scene.ts`](./procedural_mesh_basics/procedural_mesh_7/scene.ts)).
 
-**Visual:** See the CCW and CW triangle diagrams under [Face winding](#face-winding). Reversing `(0, 1, 2)` to `(0, 2, 1)` reverses the winding.
+**Visual:** See the CCW and CW triangle diagrams under [Face winding](#glossary-face-winding). Reversing `(0, 1, 2)` to `(0, 2, 1)` reverses the winding.
 
 ### Twist
 A deformation that rotates cross-sections by an angle that varies along an

@@ -18,7 +18,7 @@ test("imports only approved project files with TiddlyWiki string fields", () => 
   for (const title of manifest.projectFiles) {
     assert.ok(byTitle.has(title), `Missing ${title}`);
   }
-  assert.equal(tiddlers.length, manifest.projectFiles.length + 4);
+  assert.equal(tiddlers.length, manifest.projectFiles.length + 5);
   assert.equal(byTitle.size, tiddlers.length);
   for (const tiddler of tiddlers) {
     for (const [field, value] of Object.entries(tiddler)) {
@@ -44,6 +44,43 @@ test("snippet topic index scrolls to every anchored section in the notebook", ()
     assert.ok(guide.includes(`<a id="snippet-${id}"></a>`), `Missing anchor ${id}`);
     assert.ok(guide.includes(`$message="tm-scroll" selector="#snippet-${id}"`), `Missing link ${id}`);
   }
+});
+
+test("glossary letter index jumps to each section and provides a way back", () => {
+  const glossary = byTitle.get("GLOSSARY.md").text;
+  const source = fs.readFileSync(path.join(root, "GLOSSARY.md"), "utf8");
+  const letters = Array.from(source.matchAll(/^## ([A-Z])\r?$/gm), (match) => match[1]);
+  const [intro, ...sections] = glossary.split(/(?=<h2 id="glossary-[a-z]" tabindex="-1">)/);
+  const index = intro.split('<h2 id="glossary-index" tabindex="-1">Browse by letter</h2>')[1];
+  assert.ok(index);
+  assert.deepEqual(
+    Array.from(index.matchAll(/selector="#glossary-([a-z])"/g), (match) =>
+      match[1].toUpperCase()),
+    letters
+  );
+  assert.equal(sections.length, letters.length);
+  for (const [position, letter] of letters.entries()) {
+    const section = sections[position];
+    assert.ok(section.startsWith(`<h2 id="glossary-${letter.toLowerCase()}" tabindex="-1">${letter}</h2>`));
+    assert.match(section, /selector="#glossary-index"\/>Back to glossary index<\/\$button>\s*$/);
+  }
+  assert.match(sections[letters.indexOf("O")], /O<\/h2>\s+### Octave/);
+});
+
+test("glossary winding cross-reference scrolls to its diagram", () => {
+  const glossary = byTitle.get("GLOSSARY.md").text;
+  assert.match(glossary, /id="glossary-face-winding" tabindex="-1"><\/a>\s+### Face winding/);
+  assert.match(glossary, /selector="#glossary-face-winding"\/>Face winding<\/\$button>/);
+});
+
+test("searchable Glossary uses glossary headings and preserves Markdown definitions", () => {
+  const search = byTitle.get("Glossary");
+  const entries = JSON.parse(search.entries);
+  assert.match(entries.Octave, /```text\nBase octave:/);
+  assert.match(entries.gl_FragCoord, /window-space fragment coordinates/);
+  assert.match(entries["Triangle winding"], /\[Face winding\]\(#GLOSSARY\.md\)/);
+  assert.match(entries["Threshold mask"], /#image_transitions%2Fimage_transition_1%2Ffrag\.glsl/);
+  assert.ok(!Object.hasOwn(entries, "Notation used in formulas"));
 });
 
 test("wraps shader source verbatim in a fenced code block", () => {

@@ -85,11 +85,26 @@ function importNotebook(root) {
       `alt="${escapeAttribute(label)}"/>`;
   }
 
-  function convertMarkdown(text, file) {
+  function scrollLink(label, target, focusTarget = false) {
+    const text = label.replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const focus = focusTarget
+      ? `<$action-sendmessage $message="tm-focus-selector" $param="${target}" preventScroll="true"/>`
+      : "";
+    return `<$button class="tc-btn-invisible tc-tiddlylink">${focus}` +
+      `<$action-sendmessage $message="tm-scroll" selector="${target}"/>` +
+      `${text}</$button>`;
+  }
+
+  function convertMarkdown(text, file, entries) {
+    const title = titleFor(file);
+    const glossarySections = [];
+    const glossaryHeadings = [];
     let inFence = false;
     let fenceChar;
     let fenceLength;
-    return text.split(/\r?\n/).map((line) => {
+    const sourceLines = text.split(/\r?\n/);
+    const lines = sourceLines.map((line, index) => {
       const fence = line.match(/^ {0,3}(`{3,}|~{3,})/);
       if (fence) {
         if (!inFence) {
@@ -104,24 +119,56 @@ function importNotebook(root) {
       if (inFence) {
         return line;
       }
+      if (entries) {
+        const section = line.match(/^## ([A-Z])\s*$/);
+        const term = line.match(/^### (.+)$/);
+        if (section) {
+          glossarySections.push({ letter: section[1], index });
+          glossaryHeadings.push({ index });
+        } else if (term && glossarySections.length) {
+          glossaryHeadings.push({ index, name: term[1].trim().replace(/`([^`]+)`/g, "$1") });
+        }
+      }
       return line.replace(
         /!\[([^\]\n]*)\]\(([^)\s]+)\)/g,
         (_, label, target) => convertImage(label, target, file)
       ).replace(
         /(?<!!)\[([^\]\n]+)\]\(([^)\s]+)\)/g,
         (_, label, target) => {
-          if (titleFor(file) === "CODE_SNIPPETS.md" &&
+          if (title === "CODE_SNIPPETS.md" &&
               /^#snippet-(?:[1-9]\d*|checklist)$/.test(target)) {
-            const text = label.replace(/&/g, "&amp;")
-              .replace(/</g, "&lt;").replace(/>/g, "&gt;");
-            return `<$button class="tc-btn-invisible tc-tiddlylink">` +
-              `<$action-sendmessage $message="tm-scroll" selector="${target}"/>` +
-              `${text}</$button>`;
+            return scrollLink(label, target);
+          }
+          if (entries && target === "#glossary-face-winding") {
+            return scrollLink(label, target, true);
           }
           return `[${label}](${convertLink(target, file)})`;
         }
       );
-    }).join("\n");
+    });
+    for (const [position, { index, name }] of glossaryHeadings.entries()) {
+      if (!name) continue;
+      if (entries.has(name)) throw new Error(`Duplicate glossary term: ${name}`);
+      const body = sourceLines.slice(index + 1, glossaryHeadings[position + 1]?.index)
+        .filter((line) => !/^<a id="glossary-[^"]+"[^>]*><\/a>$/.test(line))
+        .join("\n").trim();
+      entries.set(name, convertMarkdown(body, file));
+    }
+    if (glossarySections.length) {
+      const back = scrollLink("Back to glossary index", "#glossary-index", true);
+      const jumps = glossarySections.map(({ letter, index }, position) => {
+        const id = `glossary-${letter.toLowerCase()}`;
+        const heading = `<h2 id="${id}" tabindex="-1">${letter}</h2>`;
+        lines[index] = position === 0 ? heading : `${back}\n\n${heading}`;
+        return scrollLink(letter, `#${id}`, true);
+      });
+      lines.splice(glossarySections[0].index, 0,
+        '<h2 id="glossary-index" tabindex="-1">Browse by letter</h2>',
+        "", jumps.join(" &middot; "), ""
+      );
+      lines.push("", back, "");
+    }
+    return lines.join("\n");
   }
 
   function categoryFor(title) {
@@ -131,6 +178,7 @@ function importNotebook(root) {
     return "Reference";
   }
 
+  const glossaryEntries = new Map();
   const tiddlers = files.map((file) => {
     const title = titleFor(file);
     const source = fs.readFileSync(file, "utf8");
@@ -178,7 +226,7 @@ function importNotebook(root) {
       tags: `[[${markdown ? "Guide" : "Source Code"}]] [[${categoryFor(title)}]]`,
       "source-path": title,
       text: markdown
-        ? convertMarkdown(source, file)
+        ? convertMarkdown(source, file, title === "GLOSSARY.md" ? glossaryEntries : undefined)
         : `# ${title}\n\n\`\`${title}\`\`\n\n${fence}${language}\n${source}\n${fence}\n`
     };
   });
@@ -197,6 +245,33 @@ function importNotebook(root) {
     });
   }
 
+  if (titles.has("GLOSSARY.md")) {
+    tiddlers.push({
+      title: "Glossary",
+      type: "text/vnd.tiddlywiki",
+      tags: "[[Reference]]",
+      "source-path": "GLOSSARY.md",
+      entries: JSON.stringify(Object.fromEntries(glossaryEntries)),
+      text: `Type part of a term to see its definition, or [[browse the full glossary by letter|GLOSSARY.md]].
+
+<label>Search glossary terms
+<$edit-text tiddler="$:/temp/GlossarySearch" default="" type="search" tag="input"/>
+</label>
+
+<$let entries={{Glossary!!entries}} query={{{ [[$:/temp/GlossarySearch]get[text]trim[]] }}}>
+<$list filter="[<query>!match[]]" variable="nonempty">
+<$list filter="[<entries>jsonindexes[]search:title<query>sort[title]]" variable="term" emptyMessage="No matching glossary terms.">
+<h2><$text text=<<term>>/></h2>
+<$let definition={{{ [<entries>jsonget<term>] }}}>
+<$transclude $variable="definition" $type="text/markdown" $mode="block"/>
+</$let>
+</$list>
+</$list>
+</$let>
+`
+    });
+  }
+
   const allTitles = tiddlers.map((tiddler) => tiddler.title);
   if (new Set(allTitles).size !== allTitles.length) {
     throw new Error("Duplicate imported notebook titles.");
@@ -209,7 +284,7 @@ if (require.main === module) {
   const tiddlers = importNotebook(root);
   const output = path.join(root, "notebook", "tiddlers", "generated-project.json");
   fs.writeFileSync(output, `${JSON.stringify(tiddlers, null, 2)}\n`, "utf8");
-  console.log(`Imported ${tiddlers.length - 4} approved project files and 4 indexes.`);
+  console.log(`Imported ${tiddlers.length} notebook tiddlers.`);
 }
 
 module.exports = { importNotebook, approvedFile };
