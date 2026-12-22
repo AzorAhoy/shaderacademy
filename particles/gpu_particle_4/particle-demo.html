@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>GPU Particle 4: Collision Explorer</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101725; color: #e7edf7; }
+    body { max-width: 720px; margin: auto; padding: 20px; }
+    p { line-height: 1.55; }
+    a { color: #91c9ff; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    button, select { font: inherit; padding: 6px; }
+    canvas { display: block; width: 100%; margin-top: 16px; border-radius: 8px; }
+    output { display: block; margin-top: 12px; font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <h1>Particle Collision Explorer</h1>
+  <p>Choose a scenario and step through the update. The circle is a slice of
+    the sphere at <code>z = 0</code>; the horizontal line is the floor.
+    No WebGPU is needed: Canvas 2D shows the shader's update order.</p>
+  <div class="controls">
+    <label>Scenario
+      <select id="scenario">
+        <option value="gravity">Gravity only (first step)</option>
+        <option value="floor">Just above the floor</option>
+        <option value="sphere">Just inside the sphere</option>
+      </select>
+    </label>
+    <button id="step" type="button">Step once</button>
+    <button id="advance" type="button">Step 60 times</button>
+    <button id="reset" type="button">Reset</button>
+  </div>
+  <canvas id="scene" width="640" height="490" role="img"
+    aria-label="Particle moving within a circular boundary above a floor. A trail shows previous positions."></canvas>
+  <output id="result" aria-live="polite"></output>
+  <p>The dashed arrow shows the stored velocity (scaled for visibility).
+    When a collision changes the position, the orange marker shows where
+    the particle would have gone before the correction.</p>
+  <p><a href="./CODE_EXPLANATION.md">Read the line-by-line explanation</a></p>
+  <noscript>Enable JavaScript to step through the demo.</noscript>
+  <script>
+    "use strict";
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d");
+    const result = document.getElementById("result");
+    if (!ctx) {
+      result.textContent = "Canvas 2D is unavailable in this browser.";
+      throw new Error(result.textContent);
+    }
+
+    const scenario = document.getElementById("scenario");
+    const presets = {
+      gravity: { x: -3, y: 4, vx: 2, vy: 0 },
+      floor: { x: 0, y: -2.99, vx: 1, vy: -1 },
+      sphere: { x: 7.99, y: 0, vx: 2, vy: 1 }
+    };
+    const dt = 0.016;
+    const radius = 8;
+    const floorY = -3;
+    let particle, trail, count, predicted, event;
+
+    function advance() {
+      let { x, y, vx, vy } = particle;
+      vy -= 3 * dt;
+      x += vx * dt;
+      y += vy * dt;
+      predicted = { x, y };
+
+      const hitFloor = y < floorY;
+      if (hitFloor) {
+        y = floorY;
+        vy = 0;
+        vx *= 0.85;
+        if (Math.abs(vx) < 0.02) vx = 0;
+      }
+
+      const distance = Math.hypot(x, y);
+      const hitSphere = distance > radius;
+      if (hitSphere) {
+        const nx = x / distance;
+        const ny = y / distance;
+        x = nx * radius;
+        y = ny * radius;
+        const radial = vx * nx + vy * ny;
+        vx = 0.9 * (vx - radial * nx);
+        vy = 0.9 * (vy - radial * ny);
+      }
+
+      event = hitFloor && hitSphere ? "Floor, then sphere correction"
+        : hitFloor ? "Floor correction"
+        : hitSphere ? "Sphere correction" : "No collision";
+      particle = { x, y, vx, vy };
+      trail.push(particle);
+      if (trail.length > 180) trail.shift();
+      count++;
+    }
+
+    const scale = 23;
+    const screenX = (x) => canvas.width / 2 + x * scale;
+    const screenY = (y) => 215 - y * scale;
+    const format = (v) => v.toFixed(5);
+
+    function marker(x, y, size, color) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(screenX(x), screenY(y), size, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+
+    function render() {
+      const { x, y, vx, vy } = particle;
+      ctx.fillStyle = "#182337";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#91c9ff";
+      ctx.beginPath();
+      ctx.arc(screenX(0), screenY(0), radius * scale, 0, 2 * Math.PI);
+      ctx.stroke();
+      ctx.strokeStyle = "#8695aa";
+      ctx.beginPath();
+      ctx.moveTo(20, screenY(floorY));
+      ctx.lineTo(canvas.width - 20, screenY(floorY));
+      ctx.stroke();
+      ctx.fillStyle = "#e7edf7";
+      ctx.font = "16px system-ui";
+      ctx.fillText("Sphere: radius 8", screenX(0) + 32, 24);
+      ctx.fillText("Floor: y = -3", 24, screenY(floorY) + 23);
+      for (const point of trail) marker(point.x, point.y, 2, "#5e8a9a");
+
+      if (predicted && (x !== predicted.x || y !== predicted.y)) {
+        marker(predicted.x, predicted.y, 9, "#ff9e57");
+      }
+      if (Math.hypot(vx, vy) > 0) {
+        const endX = screenX(x + vx);
+        const endY = screenY(y + vy);
+        const angle = Math.atan2(-vy, vx);
+        ctx.strokeStyle = "#ffe28a";
+        ctx.setLineDash([5, 3]);
+        ctx.beginPath();
+        ctx.moveTo(screenX(x), screenY(y));
+        ctx.lineTo(endX, endY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.moveTo(endX - 8 * Math.cos(angle - 0.5), endY - 8 * Math.sin(angle - 0.5));
+        ctx.lineTo(endX, endY);
+        ctx.lineTo(endX - 8 * Math.cos(angle + 0.5), endY - 8 * Math.sin(angle + 0.5));
+        ctx.stroke();
+      }
+      marker(x, y, 5, "#67e4d3");
+      result.value = `Step ${count} · ${event} · Position (${format(x)}, ${format(y)}) · Velocity (${format(vx)}, ${format(vy)})`;
+    }
+
+    function reset() {
+      particle = { ...presets[scenario.value] };
+      trail = [particle];
+      count = 0;
+      predicted = null;
+      event = "Starting state";
+      render();
+    }
+
+    document.getElementById("step").addEventListener("click", () => {
+      advance();
+      render();
+    });
+    document.getElementById("advance").addEventListener("click", () => {
+      for (let i = 0; i < 60; i++) advance();
+      render();
+    });
+    document.getElementById("reset").addEventListener("click", reset);
+    scenario.addEventListener("change", reset);
+    reset();
+  </script>
+</body>
+</html>
