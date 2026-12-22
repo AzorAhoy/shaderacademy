@@ -32,6 +32,9 @@ Reduction in a light's contribution with distance. In the G-buffer lighting shad
 ### Bitangent
 One axis of a tangent-space surface frame, together with the tangent and normal. It helps express view and lighting directions relative to a surface. The parallax shader defines a plane's tangent, bitangent, and normal explicitly ([`parallax_2/frag.glsl`](./materials/parallax_2/frag.glsl)).
 
+### Box blur
+A filter that replaces each output color with the equal-weight average of a square neighborhood of texture samples. The `blur_1` fragment shader samples a 25-by-25 window (625 lookups per fragment) and divides the accumulated RGBA color by the sample count ([`frag.glsl`](./others/blur_1/frag.glsl), [interactive demo](./others/blur_1/blur-demo.html)).
+
 ### BRDF (Bidirectional Reflectance Distribution Function)
 A function describing how much incoming light is reflected toward a viewing direction for a given surface. The PBR shader combines diffuse and specular terms using the Cook-Torrance microfacet BRDF ([`light_7/frag.glsl`](./materials/light_7/frag.glsl)).
 
@@ -41,6 +44,9 @@ A function describing how much incoming light is reflected toward a viewing dire
 
 ### Clip space
 The coordinate space produced by the vertex shader before clipping and perspective division. A vertex shader writes a homogeneous clip-space position to `gl_Position`; the procedural-mesh shader gets there by applying instance, view, and projection transforms ([`procedural_mesh_7/vert.glsl`](./procedural_mesh_basics/procedural_mesh_7/vert.glsl)).
+
+### Color space
+A system for representing colors as numeric components. RGB represents red, green, and blue channel values; HSV represents hue, saturation, and value, making it convenient to adjust hue separately from saturation and value. The `color_1` shader converts sampled RGB to HSV, rotates hue over time, then converts the result back to RGB ([`frag.glsl`](./color/color_1/frag.glsl)).
 
 ### Cook-Torrance model
 A microfacet model for specular reflection. In this project's PBR shader, its specular term combines a normal-distribution function, a geometry function, and a Fresnel function ([`light_7/frag.glsl`](./materials/light_7/frag.glsl)).
@@ -202,6 +208,12 @@ Color values that can represent light intensities beyond the display range of `[
 Coordinates with an extra `w` component that allow translation and perspective transformations to be represented with matrix multiplication. Positions are commonly represented as `vec4(position, 1.0)` and divided by `w` after projection or unprojection.
 
 **Formula:** `(x,y,z) → (x,y,z,1)` for a position; after transformation, `(x',y',z',w') → (x'/w',y'/w',z'/w')` when `w' ≠ 0`.
+
+### HSV (Hue, Saturation, Value)
+A color representation with hue as position on the color wheel, saturation as distance from gray, and value as the largest RGB channel. In HSV, rotating hue can change a color's family while preserving its saturation and value; gray has zero saturation and is unchanged by hue rotation. The `color_1` shader converts RGB to HSV, adds a time-based hue offset, wraps the hue with `fract`, then converts back to RGB ([`frag.glsl`](./color/color_1/frag.glsl)).
+
+### Hue
+The component of a color that indicates its position around a color wheel, often normalized to `[0, 1)`. Adding an offset and applying `fract` wraps hue back into that range; for example, `fract(0.8 + 0.5) = 0.3`. The `color_1` shader makes one full hue rotation every five seconds ([`frag.glsl`](./color/color_1/frag.glsl)).
 
 ## I
 
@@ -374,6 +386,9 @@ The incoming light intensity used in a lighting calculation. The PBR shader form
 
 **Project approximation:** `radiance = lightColor · intensity`.
 
+### RGB (Red, Green, Blue)
+A color representation using red, green, and blue channel values. Textures commonly supply RGB (or RGBA) colors; a shader can convert RGB to another representation, such as HSV, to adjust a particular color property before converting back. The `color_1` shader uses RGB for texture sampling and final output ([`frag.glsl`](./color/color_1/frag.glsl)).
+
 ### Rasterization
 The stage that converts projected primitives, such as triangles, into fragments covering screen pixels. It interpolates shader outputs such as UV coordinates across each primitive.
 
@@ -451,6 +466,9 @@ about `y = 0`: `y' = y * (1 + 0.95*z)`. Its factor is zero near
 A coordinate frame attached to a surface, commonly made from tangent, bitangent, and normal directions. It is useful for interpreting height maps or normal maps independently of the object's world orientation. The POM shader converts the view direction into this frame ([`parallax_2/frag.glsl`](./materials/parallax_2/frag.glsl)).
 
 **Basis conversion:** For an orthonormal frame `(T, B, N)`, `v_tangent = (v·T, v·B, v·N)`.
+
+### Texel
+A single element of a texture image, analogous to a pixel in a displayed image. A one-texel offset in normalized UV coordinates is `(1 / width, 1 / height)`; the `blur_1` shader calculates this step from `u_resolution` before sampling its neighborhood ([`frag.glsl`](./others/blur_1/frag.glsl)).
 
 ### Texture
 An image or sampled data resource used by a shader. The project uses textures for albedo, depth, normals, and height, and samples them with UV coordinates.

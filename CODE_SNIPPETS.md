@@ -39,6 +39,7 @@ remain repository-relative; open those files in the repository instead.
 - [10. PBR Cook-Torrance specular term](#snippet-10)
 - [11. Reusable Cook-Torrance helper functions](#snippet-11)
 - [12. Tone mapping and gamma correction](#snippet-12)
+- [24. RGB and HSV conversion helpers](#snippet-24)
 
 ### Texture and screen effects
 
@@ -994,6 +995,40 @@ same scaled position for lighting and rendering. The
 [animated scale lesson](./transforms/transform_6/CODE_EXPLANATION.md) shows a
 specific oscillation; its current shader calculates lighting position from the
 original vertex rather than the scaled one.
+
+<a id="snippet-24"></a>
+
+## 24. RGB and HSV conversion helpers
+
+**Use for:** Converting a sampled RGB color to HSV to adjust hue, saturation,
+or value independently, then converting the result back to RGB. These are the
+conversion functions used by the
+[animated hue shader](./color/color_1/frag.glsl):
+
+```glsl
+vec3 rgb2hsv(vec3 c) {
+    vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+    vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
+    vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
+
+    float d = q.x - min(q.w, q.y);
+    float e = 1.0e-10;
+    return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);
+}
+
+vec3 hsv2rgb(vec3 c) {
+    vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+    vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+    return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+}
+```
+
+Pass RGB as `vec3` to `rgb2hsv`; its result stores hue in `.x`, saturation
+in `.y`, and value in `.z`. Pass that HSV vector to `hsv2rgb` to get RGB
+again. For example, add a hue offset with `hsv.x = fract(hsv.x + offset)`
+before converting back. These helpers are GLSL functions, not built-ins.
+The small `e` value follows the lesson implementation; on targets using
+`mediump`, verify that the precision is sufficient for the zero-value guard.
 
 <a id="snippet-checklist"></a>
 

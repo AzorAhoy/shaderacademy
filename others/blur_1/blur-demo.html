@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Shader Academy: Box Blur Explorer</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101725; color: #e7edf7; }
+    body { max-width: 960px; margin: auto; padding: 24px; }
+    p { line-height: 1.55; }
+    a { color: #91c9ff; }
+    .panels, .controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    figure { margin: 0; padding: 14px; background: #182337; border: 1px solid #35445c; border-radius: 12px; }
+    figcaption { margin-bottom: 8px; font-weight: 600; }
+    canvas { display: block; width: 100%; }
+    .controls { margin: 20px 0 8px; }
+    input, select { display: block; width: 100%; margin-top: 8px; accent-color: #ffda62; }
+    select { font: inherit; padding: 6px; }
+    :focus-visible { outline: 3px solid #ffda62; outline-offset: 3px; }
+    .note { color: #bbcade; }
+    #stats { font-variant-numeric: tabular-nums; }
+    @media (max-width: 600px) {
+      body { padding: 14px; }
+      .panels, .controls { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <h1>Box Blur Explorer</h1>
+  <p>Move the radius from 0 (no blur) to 12 (the shader's setting). Watch how
+    the fine checkerboard fades and the sharp edges soften. Switch to Repeat
+    to see the orange bar on the left contribute to the blur on the right.</p>
+  <div class="panels">
+    <figure>
+      <figcaption>Original texture</figcaption>
+      <canvas id="source" width="240" height="160" role="img"
+        aria-label="Original test pattern with a checkerboard, shapes, and an orange bar on the left"></canvas>
+    </figure>
+    <figure>
+      <figcaption>Box blur</figcaption>
+      <canvas id="blurred" width="240" height="160" role="img"
+        aria-label="Test pattern blurred using the selected radius and edge mode"></canvas>
+    </figure>
+  </div>
+  <div class="controls">
+    <label>Radius (texels)
+      <input id="radius" type="range" min="0" max="12" value="12">
+    </label>
+    <label>Texture edge mode
+      <select id="wrap">
+        <option value="clamp">Clamp to edge</option>
+        <option value="repeat">Repeat</option>
+      </select>
+    </label>
+  </div>
+  <output id="stats" for="radius"></output>
+  <p id="error" role="alert" hidden></p>
+  <noscript>Enable JavaScript to use the interactive demo.</noscript>
+  <p class="note">This Canvas 2D demo uses two passes to compute the same
+    equal-weight average on the generated texture. The lesson shader samples
+    the entire square in one pass; it is not executed here.</p>
+  <p><a href="./CODE_EXPLANATION.md">Read the shader explanation</a></p>
+
+  <script>
+    "use strict";
+    const sourceCanvas = document.getElementById("source");
+    const { width, height } = sourceCanvas;
+    const sourceContext = sourceCanvas.getContext("2d");
+    const blurContext = document.getElementById("blurred").getContext("2d");
+    const radius = document.getElementById("radius");
+    const wrap = document.getElementById("wrap");
+    const stats = document.getElementById("stats");
+
+    if (!sourceContext || !blurContext) {
+      const error = document.getElementById("error");
+      error.textContent = "Canvas 2D is unavailable in this browser.";
+      error.hidden = false;
+      throw new Error(error.textContent);
+    }
+
+    sourceContext.fillStyle = "#182337";
+    sourceContext.fillRect(0, 0, width, height);
+    sourceContext.fillStyle = "#ff9e57";
+    sourceContext.fillRect(0, 0, 10, height);
+    for (let y = 0; y < 12; y++) {
+      for (let x = 0; x < 12; x++) {
+        sourceContext.fillStyle = (x + y) % 2 ? "#fff1cc" : "#273446";
+        sourceContext.fillRect(26 + x * 6, 44 + y * 6, 6, 6);
+      }
+    }
+    sourceContext.fillStyle = "#53dbce";
+    sourceContext.beginPath();
+    sourceContext.arc(162, 80, 38, 0, 2 * Math.PI);
+    sourceContext.fill();
+    sourceContext.fillStyle = "#182337";
+    sourceContext.fillRect(141, 78, 42, 4);
+
+    const original = sourceContext.getImageData(0, 0, width, height);
+    const horizontal = new Uint16Array(original.data.length);
+    const blurred = blurContext.createImageData(width, height);
+
+    function edgeIndex(index, size, repeat) {
+      return repeat ? (index + size) % size : Math.max(0, Math.min(index, size - 1));
+    }
+
+    function render() {
+      const r = radius.valueAsNumber;
+      const side = 2 * r + 1;
+      const count = side * side;
+      const repeat = wrap.value === "repeat";
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const dest = 4 * (y * width + x);
+          for (let channel = 0; channel < 4; channel++) {
+            let sum = 0;
+            for (let dx = -r; dx <= r; dx++) {
+              sum += original.data[4 * (y * width + edgeIndex(x + dx, width, repeat)) + channel];
+            }
+            horizontal[dest + channel] = sum;
+          }
+        }
+      }
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const dest = 4 * (y * width + x);
+          for (let channel = 0; channel < 4; channel++) {
+            let sum = 0;
+            for (let dy = -r; dy <= r; dy++) {
+              sum += horizontal[4 * (edgeIndex(y + dy, height, repeat) * width + x) + channel];
+            }
+            blurred.data[dest + channel] = sum / count;
+          }
+        }
+      }
+      blurContext.putImageData(blurred, 0, 0);
+      stats.value = `Radius ${r}: ${side} × ${side} window, ${count} ${count === 1 ? "sample" : "samples"} per fragment in the shader.`;
+    }
+
+    radius.addEventListener("input", render);
+    wrap.addEventListener("change", render);
+    render();
+  </script>
+</body>
+</html>
