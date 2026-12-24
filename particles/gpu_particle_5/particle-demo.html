@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>GPU Particle 5: Gravity Toward the Center</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101725; color: #e7edf7; }
+    body { max-width: 720px; margin: auto; padding: 20px; }
+    p { line-height: 1.55; }
+    a { color: #91c9ff; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    button, select { font: inherit; padding: 6px; }
+    canvas { display: block; width: 100%; margin-top: 16px; border-radius: 8px; }
+    output { display: block; margin-top: 12px; font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <h1>Gravity Toward the Center</h1>
+  <p>Choose a starting point and step forward. Gravity pulls toward the
+    center dot, not the bottom of the screen. The circle is a slice of the
+    sphere at <code>z = 0</code>. This demo uses Canvas 2D rather than WebGPU.</p>
+  <div class="controls">
+    <label>Scenario
+      <select id="scenario">
+        <option value="right">Fall inward from the right</option>
+        <option value="left">Fall inward from the left</option>
+        <option value="floor">Pass below the old floor</option>
+        <option value="sphere">Slide along the sphere</option>
+      </select>
+    </label>
+    <button id="step" type="button">Step once</button>
+    <button id="advance" type="button">Step 30 times</button>
+    <button id="reset" type="button">Reset</button>
+  </div>
+  <canvas id="scene" width="600" height="490" role="img"
+    aria-label="A particle, its recent path, and arrows for gravity and velocity inside a circular boundary."></canvas>
+  <output id="result" aria-live="polite"></output>
+  <p>The yellow arrow shows the gravity direction used for the last step
+    (length fixed for visibility). The teal arrow shows the stored velocity.
+    An orange ring marks a predicted position that the sphere corrected.
+    The dashed line at Y = -3 is a reference only, not a floor.</p>
+  <p>If a particle starts exactly at the center, this demo skips the gravity
+    push because there is no direction to normalize.</p>
+  <p><a href="./CODE_EXPLANATION.md">Read the line-by-line explanation</a></p>
+  <noscript>Enable JavaScript to step through the demo.</noscript>
+  <script>
+    "use strict";
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d");
+    const result = document.getElementById("result");
+    if (!ctx) {
+      result.textContent = "Canvas 2D is unavailable in this browser.";
+      throw new Error(result.textContent);
+    }
+
+    const scenario = document.getElementById("scenario");
+    const presets = {
+      right: { x: 4, y: 0, vx: 0, vy: 0 },
+      left: { x: -4, y: 0, vx: 0, vy: 0 },
+      floor: { x: 0, y: -2.99, vx: 0, vy: -2 },
+      sphere: { x: 7.98, y: 0, vx: 5, vy: 2 }
+    };
+    const dt = 0.016;
+    const radius = 8;
+    let particle, trail, count, gravity, prediction, hitSphere;
+
+    function inwardDirection({ x, y }) {
+      const distance = Math.hypot(x, y);
+      return distance === 0 ? { x: 0, y: 0 } : { x: -x / distance, y: -y / distance };
+    }
+
+    function advance() {
+      let { x, y, vx, vy } = particle;
+      gravity = inwardDirection(particle);
+      vx += gravity.x * 20 * dt;
+      vy += gravity.y * 20 * dt;
+      x += vx * dt;
+      y += vy * dt;
+      prediction = { x, y };
+
+      const distance = Math.hypot(x, y);
+      hitSphere = distance > radius;
+      if (hitSphere) {
+        const nx = x / distance;
+        const ny = y / distance;
+        x = nx * radius;
+        y = ny * radius;
+        const radial = vx * nx + vy * ny;
+        vx = (vx - radial * nx) * 0.9;
+        vy = (vy - radial * ny) * 0.9;
+      }
+
+      particle = { x, y, vx, vy };
+      trail.push(particle);
+      if (trail.length > 120) trail.shift();
+      count++;
+    }
+
+    const scale = 25;
+    const screenX = (x) => canvas.width / 2 + x * scale;
+    const screenY = (y) => canvas.height / 2 - y * scale;
+    const format = (value) => value.toFixed(5);
+
+    function circle(x, y, size, color, outline = false) {
+      ctx.beginPath();
+      ctx.arc(screenX(x), screenY(y), size, 0, 2 * Math.PI);
+      if (outline) {
+        ctx.strokeStyle = color;
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = color;
+        ctx.fill();
+      }
+    }
+
+    function arrow(x, y, dx, dy, color) {
+      if (Math.hypot(dx, dy) * scale < 2) return;
+      const tipX = screenX(x + dx);
+      const tipY = screenY(y + dy);
+      const angle = Math.atan2(-dy, dx);
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(screenX(x), screenY(y));
+      ctx.lineTo(tipX, tipY);
+      ctx.moveTo(tipX - 7 * Math.cos(angle - 0.55), tipY - 7 * Math.sin(angle - 0.55));
+      ctx.lineTo(tipX, tipY);
+      ctx.lineTo(tipX - 7 * Math.cos(angle + 0.55), tipY - 7 * Math.sin(angle + 0.55));
+      ctx.stroke();
+    }
+
+    function render() {
+      const { x, y, vx, vy } = particle;
+      ctx.fillStyle = "#182337";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.lineWidth = 2;
+      circle(0, 0, radius * scale, "#91c9ff", true);
+      circle(0, 0, 4, "#e7edf7");
+      ctx.strokeStyle = "#8695aa";
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(20, screenY(-3));
+      ctx.lineTo(canvas.width - 20, screenY(-3));
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#e7edf7";
+      ctx.font = "16px system-ui";
+      ctx.fillText("Old floor (reference only)", 24, screenY(-3) + 22);
+      for (const point of trail) circle(point.x, point.y, 2, "#7594aa");
+      if (hitSphere) circle(prediction.x, prediction.y, 9, "#ff9e57", true);
+      arrow(x, y, gravity.x * 1.35, gravity.y * 1.35, "#ffe28a");
+      arrow(x, y, vx * 0.22, vy * 0.22, "#67e4d3");
+      circle(x, y, 5, "#67e4d3");
+      const event = count === 0 ? "Starting state"
+        : hitSphere ? "Sphere correction" : "No collision";
+      const extra = hitSphere ? ` · Predicted (${format(prediction.x)}, ${format(prediction.y)})` : "";
+      result.value = `Step ${count} · ${event} · Position (${format(x)}, ${format(y)}) · Velocity (${format(vx)}, ${format(vy)})${extra}`;
+    }
+
+    function reset() {
+      particle = { ...presets[scenario.value] };
+      trail = [particle];
+      count = 0;
+      gravity = inwardDirection(particle);
+      prediction = null;
+      hitSphere = false;
+      render();
+    }
+
+    document.getElementById("step").addEventListener("click", () => {
+      advance();
+      render();
+    });
+    document.getElementById("advance").addEventListener("click", () => {
+      for (let i = 0; i < 30; i++) advance();
+      render();
+    });
+    document.getElementById("reset").addEventListener("click", reset);
+    scenario.addEventListener("change", reset);
+    reset();
+  </script>
+</body>
+</html>

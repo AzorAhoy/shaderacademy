@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>GPU Particle 6: Two Sources of Gravity</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101725; color: #e7edf7; }
+    body { max-width: 700px; margin: auto; padding: 20px; }
+    p { line-height: 1.55; }
+    a { color: #91c9ff; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    button, select { font: inherit; padding: 6px; }
+    svg { display: block; width: 100%; margin-top: 16px; border-radius: 8px; background: #182337; }
+    output { display: block; margin-top: 12px; font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <h1>Two Sources of Gravity</h1>
+  <p>Choose a starting point and step forward. The two colored arrows show
+    the pulls used for the last step; the white arrow shows their sum.
+    The arrows share a scale within each step so you can compare them.</p>
+  <div class="controls">
+    <label>Scenario
+      <select id="scenario">
+        <option value="combined">Between the sources</option>
+        <option value="cap">Close to the stronger source</option>
+        <option value="wall">Heading out of the sphere</option>
+      </select>
+    </label>
+    <button id="step" type="button">Step once</button>
+    <button id="advance" type="button">Step 30 times</button>
+    <button id="reset" type="button">Reset</button>
+  </div>
+  <svg viewBox="-10 -9 20 18" role="img" aria-labelledby="scene-title">
+    <title id="scene-title">X/Y projection of a particle, two gravity sources, and the sphere</title>
+    <defs>
+      <marker id="tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+        <path d="M0 0 L8 4 L0 8 Z" fill="context-stroke"/>
+      </marker>
+    </defs>
+    <circle r="8" fill="none" stroke="#91c9ff" stroke-width=".06"/>
+    <circle cx="3" cy="-3" r=".15" fill="#ffae73"/>
+    <text x="3.3" y="-3.1" font-size=".42" fill="#ffae73">Source 1 (z = 0)</text>
+    <circle cx="-3" cy="0" r=".15" fill="#a5e49c"/>
+    <text x="-2.7" y="-.22" font-size=".42" fill="#a5e49c">Source 2 (z = 1)</text>
+    <polyline id="trail" fill="none" stroke="#6e98ad" stroke-width=".06"/>
+    <g stroke-width=".07" marker-end="url(#tip)">
+      <line id="pull-1" stroke="#ffae73"/>
+      <line id="pull-2" stroke="#a5e49c"/>
+      <line id="total" stroke="#fff"/>
+    </g>
+    <circle id="prediction" r=".19" fill="none" stroke="#ffda62" stroke-width=".06" visibility="hidden"/>
+    <circle id="particle" r=".13" fill="#67e4d3"/>
+  </svg>
+  <output id="result" aria-live="polite"></output>
+  <p>The teal dot is the corrected position. A yellow ring appears at the
+    predicted position if the sphere corrects it. The view hides depth,
+    but the math and readout include Z. A particle on the sphere can look
+    inside the circle when Z is not zero.</p>
+  <p>This standalone demo uses JavaScript, not WebGPU. At a source's exact
+    center it skips that pull because the direction is undefined.
+    <a href="./CODE_EXPLANATION.md">Read the line-by-line explanation</a>.</p>
+  <noscript>Enable JavaScript to step through the demo.</noscript>
+  <script>
+    "use strict";
+    const byId = (id) => document.getElementById(id);
+    const scenario = byId("scenario");
+    const presets = {
+      combined: { position: [0, 0, 0], velocity: [0, 0, 0] },
+      cap: { position: [-2.95, 0, 1], velocity: [0, 0, 0] },
+      wall: { position: [7.95, 0, 0], velocity: [8, 3, 0] }
+    };
+    const dt = 0.016;
+    const vmax = 11;
+    const radius = 8;
+    const add = (a, b) => a.map((value, i) => value + b[i]);
+    const subtract = (a, b) => a.map((value, i) => value - b[i]);
+    const scale = (vector, factor) => vector.map((value) => value * factor);
+    const length = (vector) => Math.hypot(...vector);
+    const dot = (a, b) => a.reduce((sum, value, i) => sum + value * b[i], 0);
+    let position, velocity, start, pulls, total, trail, count, prediction, speed, capped, hit;
+
+    function pull(center, strength) {
+      const delta = subtract(center, start);
+      const distance = length(delta);
+      if (distance === 0) return [0, 0, 0];
+      return scale(delta, strength / (distance * distance + 0.01) / distance);
+    }
+
+    function measurePulls() {
+      start = position;
+      pulls = [pull([3, 3, 0], 5), pull([-3, 0, 1], 10)];
+      total = add(...pulls);
+    }
+
+    function advance() {
+      measurePulls();
+      velocity = add(velocity, scale(total, dt));
+      speed = length(velocity);
+      capped = speed > vmax;
+      if (capped) velocity = scale(velocity, vmax / speed);
+
+      prediction = add(position, scale(velocity, dt));
+      position = prediction;
+      const distance = length(prediction);
+      hit = distance > radius;
+      if (hit) {
+        const normal = scale(prediction, 1 / distance);
+        position = scale(normal, radius);
+        velocity = scale(subtract(velocity, scale(normal, dot(velocity, normal))), 0.9);
+      }
+      trail.push(position);
+      if (trail.length > 120) trail.shift();
+      count++;
+    }
+
+    const format = (value) => value.toFixed(5);
+    const xyz = (vector) => `(${vector.map(format).join(", ")})`;
+
+    function point(id, [x, y]) {
+      byId(id).setAttribute("cx", x);
+      byId(id).setAttribute("cy", -y);
+    }
+
+    function arrow(id, vector, factor) {
+      const line = byId(id);
+      const [x, y] = start;
+      const [dx, dy] = scale(vector, factor);
+      line.setAttribute("x1", x);
+      line.setAttribute("y1", -y);
+      line.setAttribute("x2", x + dx);
+      line.setAttribute("y2", -y - dy);
+      line.setAttribute("visibility", Math.hypot(dx, dy) > 0 ? "visible" : "hidden");
+    }
+
+    function render() {
+      point("particle", position);
+      byId("trail").setAttribute("points", trail.map(([x, y]) => `${x},${-y}`).join(" "));
+      byId("prediction").setAttribute("visibility", hit ? "visible" : "hidden");
+      if (hit) point("prediction", prediction);
+      const factor = 2 / Math.max(0.001, ...pulls.map(length), length(total));
+      arrow("pull-1", pulls[0], factor);
+      arrow("pull-2", pulls[1], factor);
+      arrow("total", total, factor);
+      const state = count === 0 ? "Starting state"
+        : `Candidate speed ${format(speed)}${capped ? " (capped to 11)" : ""}${hit ? " · Sphere correction" : ""}`;
+      byId("result").value = `Step ${count} · ${state} · Position ${xyz(position)} · Velocity ${xyz(velocity)}`;
+    }
+
+    function reset() {
+      ({ position, velocity } = presets[scenario.value]);
+      trail = [position];
+      count = 0;
+      hit = false;
+      measurePulls();
+      render();
+    }
+
+    byId("step").addEventListener("click", () => { advance(); render(); });
+    byId("advance").addEventListener("click", () => {
+      for (let i = 0; i < 30; i++) advance();
+      render();
+    });
+    byId("reset").addEventListener("click", reset);
+    scenario.addEventListener("change", reset);
+    reset();
+  </script>
+</body>
+</html>
