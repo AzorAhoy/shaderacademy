@@ -1,0 +1,41 @@
+{
+  "name": "GLSL",
+  "scopeName": "source.glsl.shaderacademy",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#preprocessor" },
+    { "include": "#code" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        { "name": "comment.line.double-slash.glsl", "match": "//.*$" },
+        { "name": "comment.block.glsl", "begin": "/\\*", "end": "\\*/" }
+      ]
+    },
+    "preprocessor": {
+      "name": "meta.preprocessor.glsl",
+      "begin": "^\\s*(#\\s*[A-Za-z_][A-Za-z_0-9]*)",
+      "beginCaptures": {
+        "1": { "name": "keyword.control.directive.glsl" }
+      },
+      "end": "(?<!\\\\)(?=\\n)",
+      "patterns": [
+        { "include": "#comments" },
+        { "include": "#code" }
+      ]
+    },
+    "code": {
+      "patterns": [
+        { "name": "keyword.control.glsl", "match": "\\b(?:break|case|continue|default|discard|do|else|for|if|return|switch|while)\\b" },
+        { "name": "storage.modifier.glsl", "match": "\\b(?:attribute|centroid|coherent|const|flat|highp|in|inout|invariant|layout|lowp|mediump|noperspective|out|patch|precise|precision|readonly|restrict|sample|shared|smooth|uniform|varying|volatile|writeonly)\\b" },
+        { "name": "storage.type.glsl", "match": "\\b(?:void|struct|bool|int|uint|float|double|atomic_uint|[biud]?vec[234]|d?mat[234](?:x[234])?|[iu]?(?:sampler|image)(?:1D|2DMS|2DRect|2D|3D|Cube|Buffer)(?:Array)?(?:Shadow)?|samplerExternalOES)\\b" },
+        { "name": "constant.language.boolean.glsl", "match": "\\b(?:true|false)\\b" },
+        { "name": "variable.language.glsl", "match": "\\bgl_[A-Za-z_0-9]+\\b" },
+        { "name": "support.function.glsl", "match": "\\b(?:abs|acos|asin|atan|ceil|clamp|cos|cross|degrees|dFdx|dFdy|distance|dot|exp2?|floor|fract|fwidth|inversesqrt|length|log2?|max|min|mix|mod|normalize|pow|radians|reflect|refract|round|sign|sin|smoothstep|sqrt|step|tan|texelFetch|texture(?:2D|Cube|Grad|Lod|Proj|Size)?|transpose)(?=\\s*\\()" },
+        { "name": "constant.numeric.glsl", "match": "(?<![\\w.])(?:0[xX][\\da-fA-F]+[uU]?|(?:\\d+\\.\\d*|\\.\\d+|\\d+)(?:[eE][+-]?\\d+)?(?:[lL][fF]|[fFuU])?)(?!\\w)" },
+        { "name": "keyword.operator.glsl", "match": "<<=?|>>=?|\\+\\+|--|&&|\\|\\||\\^\\^|[+*/%&|^!=<>-]=?|[~?:]" }
+      ]
+    }
+  }
+}

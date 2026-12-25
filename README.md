@@ -17,6 +17,54 @@ to compare base, fine, and combined procedural noise heights.
 See [How a G-buffer Works](./g_buffer/README.md) for a step-by-step overview of
 geometry buffers, deferred lighting, and the five G-buffer examples.
 
+## Formatting shaders
+
+After `npm ci`, use the project Prettier configuration to format GLSL and WGSL
+with four-space indentation:
+
+```powershell
+npm run format:shaders
+npm run format:shaders:check
+npm exec -- prettier --write "interactive\interact_5\vert.glsl"
+```
+
+The check reports formatting differences without writing files. Existing
+shaders have not been reformatted, so expect it to report differences.
+
+For VS Code, install **Prettier - Code formatter** (`esbenp.prettier-vscode`).
+In a trusted workspace, open a shader and choose **Format Document With... >
+Prettier - Code formatter**. The workspace settings register both extensions;
+they do not enable format on save.
+
+## Syntax highlighting in VS Code
+
+The local [Shader Academy extension](./tools/shader-highlighter/) highlights
+GLSL directives and built-ins, WGSL attributes and types, and comments and
+operators in both languages. Colors follow the active VS Code theme.
+
+To try it without installing it, run this from the repository root. It opens an
+Extension Development Host with the extension loaded:
+
+```powershell
+code --new-window --extensionDevelopmentPath="$PWD\tools\shader-highlighter" .
+```
+
+To use it in regular VS Code windows, package and install it locally:
+
+```powershell
+Push-Location tools\shader-highlighter
+npx --yes @vscode/vsce package --allow-missing-repository --skip-license
+code --install-extension .\shaderacademy-highlighter-0.1.0.vsix
+Pop-Location
+```
+
+The packaging command must run in `tools\shader-highlighter`, not the repository
+root. In Command Prompt, use `cd /d tools\shader-highlighter` instead of
+`Push-Location`, and `cd /d ..\..` instead of `Pop-Location`.
+
+If another extension already handles these files, use **Change Language Mode**
+to select **GLSL (Shader Academy)** or **WGSL (Shader Academy)**.
+
 ## TiddlyWiki notebook
 
 The [notebook](./notebook/) combines the project guides, glossary, reusable snippets,

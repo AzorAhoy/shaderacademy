@@ -1,0 +1,41 @@
+{
+  "name": "shaderacademy-highlighter",
+  "displayName": "Shader Academy Shader Highlighting",
+  "description": "Syntax highlighting for GLSL and WGSL in VS Code.",
+  "version": "0.1.0",
+  "publisher": "shaderacademy",
+  "private": true,
+  "files": ["language-configuration.json", "syntaxes/*.tmLanguage.json"],
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": ["Programming Languages"],
+  "contributes": {
+    "languages": [
+      {
+        "id": "shaderacademy-glsl",
+        "aliases": ["GLSL (Shader Academy)"],
+        "extensions": [".glsl"],
+        "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "shaderacademy-wgsl",
+        "aliases": ["WGSL (Shader Academy)"],
+        "extensions": [".wgsl"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "shaderacademy-glsl",
+        "scopeName": "source.glsl.shaderacademy",
+        "path": "./syntaxes/glsl.tmLanguage.json"
+      },
+      {
+        "language": "shaderacademy-wgsl",
+        "scopeName": "source.wgsl.shaderacademy",
+        "path": "./syntaxes/wgsl.tmLanguage.json"
+      }
+    ]
+  }
+}

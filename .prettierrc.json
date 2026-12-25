@@ -1,0 +1,19 @@
+{
+  "plugins": ["prettier-plugin-glsl", "prettier-plugin-wgsl"],
+  "overrides": [
+    {
+      "files": "*.glsl",
+      "options": {
+        "parser": "glsl-parser",
+        "tabWidth": 4
+      }
+    },
+    {
+      "files": "*.wgsl",
+      "options": {
+        "parser": "wgsl",
+        "tabWidth": 4
+      }
+    }
+  ]
+}

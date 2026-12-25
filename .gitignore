@@ -1,3 +1,4 @@
 node_modules/
 dist/
+tools/shader-highlighter/*.vsix
 notebook/tiddlers/generated-project.json

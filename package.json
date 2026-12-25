@@ -4,6 +4,8 @@
   "private": true,
   "description": "A TiddlyWiki study notebook built from Shader Academy guides and source code.",
   "scripts": {
+    "format:shaders": "prettier --write \"**/*.{glsl,wgsl}\"",
+    "format:shaders:check": "prettier --check \"**/*.{glsl,wgsl}\"",
     "notebook:import": "node scripts/import-notebook.cjs",
     "notebook:test": "node --test scripts/import-notebook.test.cjs scripts/build-notebook.test.cjs",
     "notebook:build": "node scripts/build-notebook.cjs",
@@ -13,6 +15,13 @@
     "node": ">=20"
   },
   "devDependencies": {
+    "prettier": "3.10.3",
+    "prettier-plugin-glsl": "0.2.5",
+    "prettier-plugin-wgsl": "0.1.5",
     "tiddlywiki": "5.4.1"
+  },
+  "overrides": {
+    "lodash": "4.18.1",
+    "lodash-es": "4.18.1"
   }
 }

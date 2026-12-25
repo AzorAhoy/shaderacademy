@@ -1,7 +1,7 @@
 # GPU Particle 3: Gravity, Floor Collision, and Friction
 
 [GPU Particle 2](../gpu_particle_2/CODE_EXPLANATION.md) moves vertices at a
-constant velocity. This lesson's [compute shader](./com.wgsl) adds downward
+constant velocity. This lesson's [compute shader](./comp.wgsl) adds downward
 acceleration and a floor. Each GPU job updates one vertex as if it were a
 particle. The shader updates buffers; it does not draw the particles itself.
 

@@ -1,0 +1,32 @@
+{
+  "name": "WGSL",
+  "scopeName": "source.wgsl.shaderacademy",
+  "patterns": [
+    { "name": "comment.line.double-slash.wgsl", "match": "//.*$" },
+    { "include": "#block-comment" },
+    { "name": "entity.other.attribute-name.wgsl", "match": "@[A-Za-z_][A-Za-z_0-9]*" },
+    {
+      "match": "\\b(fn)\\s+([A-Za-z_][A-Za-z_0-9]*)",
+      "captures": {
+        "1": { "name": "storage.type.function.wgsl" },
+        "2": { "name": "entity.name.function.wgsl" }
+      }
+    },
+    { "name": "keyword.control.wgsl", "match": "\\b(?:break|case|continue|continuing|default|discard|else|for|if|loop|return|switch|while)\\b" },
+    { "name": "keyword.other.wgsl", "match": "\\b(?:alias|const_assert|diagnostic|enable|requires|struct)\\b" },
+    { "name": "storage.modifier.wgsl", "match": "\\b(?:const|let|override|var|function|private|workgroup|uniform|storage|read|write|read_write)\\b" },
+    { "name": "storage.type.wgsl", "match": "\\b(?:array|atomic|bool|f16|f32|i32|u32|ptr|vec[234][fiuh]?|mat[234]x[234][fh]?|sampler(?:_comparison)?|texture_(?:1d|2d|2d_array|3d|cube|cube_array|multisampled_2d|depth_2d|depth_2d_array|depth_cube|depth_cube_array|depth_multisampled_2d|storage_1d|storage_2d|storage_2d_array|storage_3d|external))\\b" },
+    { "name": "constant.language.boolean.wgsl", "match": "\\b(?:true|false)\\b" },
+    { "name": "support.function.wgsl", "match": "\\b(?:abs|acos|asin|atan2?|ceil|clamp|cos|cross|degrees|distance|dot|exp2?|floor|fract|inverseSqrt|length|log2?|max|min|mix|normalize|pow|radians|reflect|refract|round|select|sign|sin|smoothstep|sqrt|step|tan|transpose|arrayLength|atomic(?:Add|And|CompareExchangeWeak|Exchange|Load|Max|Min|Or|Store|Sub|Xor)|storageBarrier|workgroupBarrier|texture(?:Dimensions|Load|Sample|SampleBias|SampleCompare|SampleGrad|SampleLevel|Store))(?=\\s*\\()" },
+    { "name": "constant.numeric.wgsl", "match": "(?<![\\w.])(?:0[xX](?:[\\da-fA-F]+(?:\\.[\\da-fA-F]*)?|\\.[\\da-fA-F]+)(?:[pP][+-]?\\d+[fh]?)?[iu]?|(?:\\d+\\.\\d*|\\.\\d+|\\d+)(?:[eE][+-]?\\d+)?[fiuh]?)(?!\\w)" },
+    { "name": "keyword.operator.wgsl", "match": "->|<<=?|>>=?|\\+\\+|--|&&|\\|\\||[+*/%&|^!=<>-]=?|[~:]" }
+  ],
+  "repository": {
+    "block-comment": {
+      "name": "comment.block.wgsl",
+      "begin": "/\\*",
+      "end": "\\*/",
+      "patterns": [{ "include": "#block-comment" }]
+    }
+  }
+}
