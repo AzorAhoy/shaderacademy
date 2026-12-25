@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="216" viewBox="0 0 720 216" role="img" aria-labelledby="title description">
+  <title id="title">A half-transparent red texel before and after blending with white</title>
+  <desc id="description">Three swatches on identical checkerboards. The original red is half-transparent. The current shader gives pink at 75 percent opacity. Blending only RGB and setting alpha to one gives the same pink with no checkerboard showing through.</desc>
+  <defs>
+    <pattern id="checker" width="32" height="32" patternUnits="userSpaceOnUse">
+      <rect width="32" height="32" fill="#eceff4"/>
+      <path d="M0 0h16v16H0z M16 16h16v16H16z" fill="#576378"/>
+    </pattern>
+  </defs>
+  <rect width="720" height="216" rx="10" fill="#f8fafc"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#1e293b">
+    <g transform="translate(20 0)">
+      <text x="100" y="31" font-size="18" font-weight="bold">Source texel</text>
+      <rect y="48" width="200" height="112" fill="url(#checker)"/>
+      <rect x="20" y="64" width="160" height="80" fill="#ff0000" fill-opacity="0.5"/>
+      <text x="100" y="186" font-size="14">RGBA (1, 0, 0, 0.50)</text>
+    </g>
+    <g transform="translate(260 0)">
+      <text x="100" y="31" font-size="18" font-weight="bold">Current shader</text>
+      <rect y="48" width="200" height="112" fill="url(#checker)"/>
+      <rect x="20" y="64" width="160" height="80" fill="rgb(100%,50%,50%)" fill-opacity="0.75"/>
+      <text x="100" y="186" font-size="14">RGBA (1, 0.5, 0.5, 0.75)</text>
+    </g>
+    <g transform="translate(500 0)">
+      <text x="100" y="31" font-size="18" font-weight="bold">Opaque composite</text>
+      <rect y="48" width="200" height="112" fill="url(#checker)"/>
+      <rect x="20" y="64" width="160" height="80" fill="rgb(100%,50%,50%)"/>
+      <text x="100" y="186" font-size="14">RGBA (1, 0.5, 0.5, 1.00)</text>
+    </g>
+  </g>
+</svg>
